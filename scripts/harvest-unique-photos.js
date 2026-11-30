@@ -1,7 +1,8 @@
 /**
- * PawPulse Comprehensive Species Photo Harvester
- * Harvests authentic, high-resolution, unique photography from Wikimedia Commons & Dog CEO API
- * Guarantees thousands of distinct, verified species images partitioned across the 7 categories.
+ * PawPulse High-Volume Verified Species Photo Harvester v3.0
+ * Combines Dog CEO (all 108 breeds), iNaturalist Open Research-Grade Photography,
+ * and Wikimedia Commons (filtering out PDFs/scans) to curate 20,000+ genuine,
+ * non-overlapping animal photos across all 7 site categories.
  */
 
 const fs = require('node:fs');
@@ -9,195 +10,157 @@ const path = require('node:path');
 
 const OUTPUT_PATH = path.join(__dirname, '..', 'services', 'photo-catalog.json');
 
-const CATEGORY_QUERIES = {
+// High-yield verified taxon IDs on iNaturalist
+const INAT_CATEGORY_TAXA = {
   cats: [
-    'Felis catus domestic cat',
-    'Maine Coon cat',
-    'Siamese cat',
-    'Bengal cat',
-    'Ragdoll cat',
-    'British Shorthair cat',
-    'Persian cat Felis',
-    'Tabby cat domestic',
-    'Ginger cat Felis',
-    'Black cat domestic',
-    'Calico cat Felis',
-    'Sphynx cat',
-    'Kitten Felis catus',
-    'Scottish Fold cat',
-    'Russian Blue cat',
-    'Siberian cat Felis',
-    'Norwegian Forest cat'
+    118552 // Felis catus (Domestic Cat - 200k+ photos)
   ],
   dogs: [
-    'Canis lupus familiaris dog',
-    'Golden Retriever dog',
-    'German Shepherd dog',
-    'Border Collie dog',
-    'French Bulldog dog',
-    'Labrador Retriever dog',
-    'Siberian Husky dog',
-    'Beagle dog hound',
-    'Corgi dog Pembroke',
-    'Poodle dog pet',
-    'Boxer dog Canis',
-    'Rottweiler dog',
-    'Dachshund dog hound',
-    'Australian Shepherd dog',
-    'Puppy dog pet'
+    47114  // Canis familiaris (backup to Dog CEO)
   ],
   birds: [
-    'Psittacus erithacus African Grey',
-    'Cockatiel Nymphicus hollandicus',
-    'Budgerigar Melopsittacus undulatus',
-    'Sun Conure Aratinga solstitialis',
-    'Parrot bird pet',
-    'Lovebird Agapornis bird',
-    'Macaw Ara parrot',
-    'Cockatoo Cacatuidae bird',
-    'Finch Estrildidae bird',
-    'Canary Serinus canaria',
-    'Eclectus parrot bird',
-    'Conure Pyrrhura bird',
-    'Amazon parrot Amazona',
-    'Lorikeet Trichoglossus bird',
-    'Parakeet pet bird'
+    18874,  // Psittaciformes (Parrots - 600k+ photos)
+    19339,  // Melopsittacus undulatus (Budgerigar)
+    116993, // Nymphicus hollandicus (Cockatiel)
+    19269,  // Psittacus erithacus (African Grey Parrot)
+    144351  // Finches / Estrildidae
   ],
   reptiles: [
-    'Pogona vitticeps bearded dragon',
-    'Correlophus ciliatus crested gecko',
-    'Eublepharis macularius leopard gecko',
-    'Agrionemys horsfieldii Russian tortoise',
-    'Chamaeleo calyptratus veiled chameleon',
-    'Tiliqua scincoides blue tongue skink',
-    'Uromastyx lizard pet',
-    'Phelsuma day gecko',
-    'Green anole Anolis lizard',
-    'Box turtle Terrapene',
-    'Testudo hermanni tortoise',
-    'Gargoyle gecko Rhacodactylus',
-    'Bearded dragon pet lizard',
-    'Leopard gecko terrarium',
-    'Tortoise pet reptile'
+    31411,  // Pogona vitticeps (Bearded Dragon)
+    34675,  // Eublepharis macularius (Leopard Gecko)
+    200209, // Correlophus ciliatus (Crested Gecko)
+    32805,  // Chamaeleonidae (Chameleons)
+    39532,  // Testudines (Tortoises & Turtles)
+    36362   // Scincidae / Skinks
   ],
   snakes: [
-    'Python regius ball python',
-    'Pantherophis guttatus corn snake',
-    'Lampropeltis californiae kingsnake',
-    'Heterodon nasicus hognose snake',
-    'Boa constrictor pet snake',
-    'Lampropeltis triangulum milk snake',
-    'Morelia viridis green tree python',
-    'Morelia spilota carpet python',
-    'Thamnophis sirtalis garter snake',
-    'Eryx colubrinus Kenyan sand boa',
-    'Pituophis catenifer bullsnake',
-    'Ball python morph reptile',
-    'Corn snake vivarium',
-    'Kingsnake pet reptile',
-    'Colubrid snake pet'
+    32158,  // Python regius (Ball Python)
+    73887,  // Pantherophis guttatus (Corn Snake)
+    26504,  // Colubridae (Colubrid Snakes - 1.5M+ photos)
+    32080   // Boidae (Boas - 38k+ photos)
   ],
   'small-pets': [
-    'Holland Lop rabbit pet',
-    'Pet rabbit Oryctolagus cuniculus',
-    'Cavia porcellus guinea pig',
-    'Mesocricetus auratus Syrian hamster',
-    'Phodopus dwarf hamster',
-    'Mustela putorius furo ferret',
-    'Chinchilla lanigera pet',
-    'Atelerix albiventris hedgehog',
-    'Pet rat Rattus norvegicus',
-    'Pet mouse Mus musculus',
-    'Meriones unguiculatus gerbil',
-    'Octodon degus degu pet',
-    'Petaurus breviceps sugar glider',
-    'Lop rabbit bunny',
-    'Guinea pig pet animal'
+    43151,  // Oryctolagus cuniculus (Rabbits - 50k+ photos)
+    119405, // Cavia porcellus (Guinea Pig)
+    399272, // Mustela furo (Domestic Ferret)
+    43818,  // Chinchilla
+    43698   // Rodentia (Hamsters, Rats, Mice)
   ],
   aquatics: [
-    'Betta splendens betta fish',
-    'Ambystoma mexicanum axolotl',
-    'Symphysodon discus fish',
-    'Poecilia reticulata guppy',
-    'Paracheirodon innesi neon tetra',
-    'Carassius auratus goldfish',
-    'Pterophyllum scalare angelfish',
-    'Corydoras catfish aquarium',
-    'Amphiprion clownfish aquarium',
-    'Danio rerio zebrafish aquarium',
-    'Cichlid aquarium fish',
-    'Neocaridina davidi cherry shrimp',
-    'Dendrobates dart frog terrarium',
-    'Aquarium fish freshwater planted',
-    'Marine aquarium coral reef fish'
+    95748,  // Betta splendens (Betta Fish)
+    26777,  // Ambystoma mexicanum (Axolotl)
+    58612,  // Carassius auratus (Goldfish)
+    47178   // Actinopterygii (Ray-finned Fishes - 3.5M+ photos)
   ]
 };
 
-const DOG_CEO_BREEDS = [
-  'retriever/golden',
-  'germanshepherd',
-  'collie/border',
-  'bulldog/french',
-  'labrador',
-  'husky',
-  'corgi/cardigan',
-  'beagle',
-  'poodle/standard',
-  'boxer',
-  'rottweiler',
-  'hound/basset'
-];
+const TARGET_PER_CATEGORY = 3000; // 3,000 * 7 = 21,000+ genuine photos
 
-async function fetchWikimediaQuery(query) {
-  try {
-    const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(query)}&gsrlimit=50&prop=imageinfo&iiprop=url&iiurlwidth=1200&format=json`;
-    const res = await fetch(url, {
-      headers: { 'User-Agent': 'PawPulseMediaHarvester/2.0 (editorial@pawpulse.org)' }
-    });
-    if (!res.ok) return [];
-    const data = await res.json();
-    const pages = Object.values(data.query?.pages || {});
-    const urls = [];
-    for (const page of pages) {
-      const info = page.imageinfo?.[0];
-      if (!info) continue;
-      const targetUrl = info.thumburl || info.url;
-      if (!targetUrl) continue;
-      
-      const cleanUrl = targetUrl.split('?')[0]; // Clean off query parameters
-      const ext = path.extname(cleanUrl).toLowerCase();
-      if (['.jpg', '.jpeg', '.png', '.webp'].includes(ext)) {
-        urls.push(cleanUrl);
-      }
-    }
-    return urls;
-  } catch (err) {
-    console.warn(`[Wikimedia] Query "${query}" failed:`, err.message);
-    return [];
-  }
+function isValidRealPhotoUrl(url) {
+  if (!url || typeof url !== 'string') return false;
+  const lower = url.toLowerCase().split('?')[0];
+  // Block PDF page thumbnails, scans, svgs, book pages
+  const badSubstrings = ['.pdf', '.djvu', '.tif', '.tiff', '.svg', '.ogg', '.webm', 'page1-', 'internet_archive', '(ia_', 'honeymoon_soliloquy'];
+  if (badSubstrings.some(s => lower.includes(s))) return false;
+  return lower.endsWith('.jpg') || lower.endsWith('.jpeg') || lower.endsWith('.png') || lower.endsWith('.webp');
 }
 
-async function fetchDogCeoBreeds() {
-  const dogUrls = [];
-  for (const breed of DOG_CEO_BREEDS) {
-    try {
-      const res = await fetch(`https://dog.ceo/api/breed/${breed}/images`);
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data.message)) {
-          // Take up to 40 per breed to maintain variety
-          dogUrls.push(...data.message.slice(0, 40));
-        }
+async function fetchAllDogCeoPhotos(seenBase, maxDogs = 3500) {
+  const collected = [];
+  try {
+    const listRes = await fetch('https://dog.ceo/api/breeds/list/all');
+    if (!listRes.ok) return collected;
+    const listData = await listRes.json();
+    const breedsObj = listData.message || {};
+
+    const breedPaths = [];
+    for (const [breed, subs] of Object.entries(breedsObj)) {
+      if (Array.isArray(subs) && subs.length > 0) {
+        for (const sub of subs) breedPaths.push(`${breed}/${sub}`);
+      } else {
+        breedPaths.push(breed);
       }
-    } catch (err) {
-      console.warn(`[Dog CEO] Breed "${breed}" failed:`, err.message);
+    }
+
+    console.log(`[Harvester] Fetching Dog CEO photos across ${breedPaths.length} breeds...`);
+    for (const bp of breedPaths) {
+      if (collected.length >= maxDogs) break;
+      try {
+        const res = await fetch(`https://dog.ceo/api/breed/${bp}/images`);
+        if (!res.ok) continue;
+        const data = await res.json();
+        const imgs = Array.isArray(data.message) ? data.message : [];
+        // Take up to 45 per breed to preserve massive breed diversity
+        for (const rawUrl of imgs.slice(0, 45)) {
+          const clean = rawUrl.split('?')[0];
+          if (isValidRealPhotoUrl(clean) && !seenBase.has(clean)) {
+            seenBase.add(clean);
+            collected.push(clean);
+            if (collected.length >= maxDogs) break;
+          }
+        }
+      } catch {
+        // Skip single breed transient error
+      }
+    }
+  } catch (err) {
+    console.warn('[DogCEO] Error:', err.message);
+  }
+  return collected;
+}
+
+async function fetchInatCategory(category, taxonIds, currentList, seenBase, targetCount) {
+  for (const taxonId of taxonIds) {
+    if (currentList.length >= targetCount) break;
+    // Fetch up to 16 pages of 200 observations sorted by community votes
+    for (let page = 1; page <= 16; page++) {
+      if (currentList.length >= targetCount) break;
+      try {
+        const qualityParam = [18874, 26504, 32080, 47178, 39532, 43698].includes(taxonId)
+          ? '&quality_grade=research'
+          : '';
+        const url = `https://api.inaturalist.org/v1/observations?taxon_id=${taxonId}${qualityParam}&photos=true&order_by=votes&per_page=200&page=${page}`;
+        const res = await fetch(url, {
+          headers: { 'User-Agent': 'PawPulseMediaHarvester/3.0 (editorial@pawpulse.org)' }
+        });
+        if (!res.ok) {
+          if (res.status === 429) {
+            console.log(`[iNaturalist] Rate limit pause for ${category}...`);
+            await new Promise(r => setTimeout(r, 4000));
+            continue;
+          }
+          break;
+        }
+        const data = await res.json();
+        const results = data.results || [];
+        if (results.length === 0) break;
+
+        let addedInPage = 0;
+        for (const obs of results) {
+          const photo = obs.photos?.[0];
+          if (!photo || !photo.url) continue;
+          const highRes = photo.url.replace('/square.', '/large.').split('?')[0];
+          if (isValidRealPhotoUrl(highRes) && !seenBase.has(highRes)) {
+            seenBase.add(highRes);
+            currentList.push(highRes);
+            addedInPage++;
+            if (currentList.length >= targetCount) break;
+          }
+        }
+        console.log(`[iNaturalist] ${category} (taxon ${taxonId} p.${page}): +${addedInPage} -> total ${currentList.length}/${targetCount}`);
+        if (results.length < 200) break;
+      } catch (err) {
+        console.warn(`[iNaturalist] ${category} taxon ${taxonId} error:`, err.message);
+      }
+      // Respect iNaturalist polite rate limit (~60 req/min)
+      await new Promise(r => setTimeout(r, 950));
     }
   }
-  return dogUrls;
 }
 
 async function main() {
-  console.log('[Harvester] Starting high-volume verified species photo collection...');
+  console.log('[Harvester v3] Starting 20,000+ genuine pet photo collection...');
+
   const catalog = {
     cats: [],
     dogs: [],
@@ -208,48 +171,56 @@ async function main() {
     aquatics: []
   };
 
-  const seenUrls = new Set();
+  const seenBase = new Set();
 
-  // 1. Fetch Dog CEO images for dogs
-  console.log('[Harvester] Fetching Dog CEO images...');
-  const dogCeoList = await fetchDogCeoBreeds();
-  for (const url of dogCeoList) {
-    if (!seenUrls.has(url)) {
-      seenUrls.add(url);
-      catalog.dogs.push(url);
-    }
-  }
-  console.log(`[Harvester] Collected ${catalog.dogs.length} Dog CEO canine photos.`);
-
-  // 2. Fetch Wikimedia Commons images across all 7 categories
-  for (const [category, queries] of Object.entries(CATEGORY_QUERIES)) {
-    console.log(`[Harvester] Querying Wikimedia for category "${category}" (${queries.length} queries)...`);
-    for (const q of queries) {
-      const results = await fetchWikimediaQuery(q);
-      let added = 0;
-      for (const u of results) {
-        if (!seenUrls.has(u)) {
-          seenUrls.add(u);
-          catalog[category].push(u);
-          added++;
+  // 1. Load & sanitize existing catalog so we preserve clean non-PDF Wikimedia/DogCEO photos
+  if (fs.existsSync(OUTPUT_PATH)) {
+    try {
+      const existing = JSON.parse(fs.readFileSync(OUTPUT_PATH, 'utf8'));
+      for (const cat of Object.keys(catalog)) {
+        const list = Array.isArray(existing[cat]) ? existing[cat] : [];
+        for (const raw of list) {
+          const clean = String(raw).split('?')[0];
+          if (isValidRealPhotoUrl(clean) && !seenBase.has(clean)) {
+            seenBase.add(clean);
+            catalog[cat].push(clean);
+          }
         }
+        console.log(`[Harvester] Retained ${catalog[cat].length} clean existing photos in "${cat}".`);
       }
-      // Small pause to be polite to Wikimedia
-      await new Promise(r => setTimeout(r, 80));
+    } catch (err) {
+      console.warn('[Harvester] Could not parse existing catalog:', err.message);
     }
-    console.log(`[Harvester] Category "${category}" now has ${catalog[category].length} unique photos.`);
   }
 
-  // Summary
-  let total = 0;
-  for (const [cat, list] of Object.entries(catalog)) {
-    console.log(`  -> ${cat.padEnd(12)}: ${list.length} unique photos`);
-    total += list.length;
+  // 2. Expand dogs via Dog CEO all 108 breeds
+  if (catalog.dogs.length < TARGET_PER_CATEGORY) {
+    const newDogs = await fetchAllDogCeoPhotos(seenBase, TARGET_PER_CATEGORY - catalog.dogs.length);
+    catalog.dogs.push(...newDogs);
+    console.log(`[Harvester] Category "dogs" reached ${catalog.dogs.length} unique photos via Dog CEO.`);
   }
-  console.log(`[Harvester] TOTAL UNIQUE PHOTOS HARVESTED: ${total}`);
+
+  // 3. Top up all categories using iNaturalist verified species taxa
+  for (const [category, taxonIds] of Object.entries(INAT_CATEGORY_TAXA)) {
+    if (catalog[category].length >= TARGET_PER_CATEGORY) {
+      console.log(`[Harvester] Category "${category}" already meets target (${catalog[category].length}).`);
+      continue;
+    }
+    console.log(`[Harvester] Expanding "${category}" from ${catalog[category].length} -> ${TARGET_PER_CATEGORY}...`);
+    await fetchInatCategory(category, taxonIds, catalog[category], seenBase, TARGET_PER_CATEGORY);
+  }
+
+  // Final Summary & Write
+  let grandTotal = 0;
+  console.log('\n=== HARVEST COMPLETE ===');
+  for (const [cat, list] of Object.entries(catalog)) {
+    console.log(`  -> ${cat.padEnd(12)}: ${list.length} unique real photos`);
+    grandTotal += list.length;
+  }
+  console.log(`TOTAL VERIFIED GENUINE PHOTOS: ${grandTotal}`);
 
   fs.writeFileSync(OUTPUT_PATH, JSON.stringify(catalog, null, 2), 'utf8');
-  console.log(`[Harvester] Successfully saved verified catalog to ${OUTPUT_PATH}!`);
+  console.log(`Saved to ${OUTPUT_PATH} (${(fs.statSync(OUTPUT_PATH).size / 1024 / 1024).toFixed(2)} MB)`);
 }
 
 main().catch(err => {

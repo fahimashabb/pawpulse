@@ -1,6 +1,7 @@
 const { DatabaseSync } = require('node:sqlite');
 const path = require('node:path');
 const fs = require('node:fs');
+const zlib = require('node:zlib');
 
 const dbPath = path.join(__dirname, 'pawpulse.db');
 const db = new DatabaseSync(dbPath);
@@ -61,14 +62,21 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_subscribers_email ON newsletter_subscribers(email);
 `);
 
-// Self-healing / Auto-restoration from articles_backup.json if database is ever empty
+// Self-healing / Auto-restoration from compressed or uncompressed backup if database is ever empty
 try {
   const countRow = db.prepare('SELECT COUNT(*) as count FROM articles').get();
   if (countRow.count === 0) {
-    const backupPath = path.join(__dirname, 'articles_backup.json');
-    if (fs.existsSync(backupPath)) {
+    const gzBackupPath = path.join(__dirname, 'articles_backup.json.gz');
+    const jsonBackupPath = path.join(__dirname, 'articles_backup.json');
+    let data = null;
+    if (fs.existsSync(gzBackupPath)) {
+      console.log('[Database] Empty database detected. Restoring from articles_backup.json.gz...');
+      data = JSON.parse(zlib.gunzipSync(fs.readFileSync(gzBackupPath)).toString('utf8'));
+    } else if (fs.existsSync(jsonBackupPath)) {
       console.log('[Database] Empty database detected. Restoring from articles_backup.json...');
-      const data = JSON.parse(fs.readFileSync(backupPath, 'utf8'));
+      data = JSON.parse(fs.readFileSync(jsonBackupPath, 'utf8'));
+    }
+    if (data) {
       if (data.articles && data.articles.length > 0) {
         db.exec('BEGIN TRANSACTION;');
         const stmt = db.prepare(`
@@ -309,10 +317,13 @@ module.exports = {
     try {
       db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
       try {
-        const backupPath = path.join(__dirname, 'articles_backup.json');
+        const gzBackupPath = path.join(__dirname, 'articles_backup.json.gz');
+        const oldJsonPath = path.join(__dirname, 'articles_backup.json');
         const articles = db.prepare('SELECT * FROM articles').all();
         const logs = db.prepare('SELECT * FROM publishing_logs').all();
-        fs.writeFileSync(backupPath, JSON.stringify({ articles, logs }, null, 2));
+        const gz = zlib.gzipSync(JSON.stringify({ articles, logs }));
+        fs.writeFileSync(gzBackupPath, gz);
+        if (fs.existsSync(oldJsonPath)) fs.unlinkSync(oldJsonPath);
       } catch (backupErr) {
         console.warn('JSON backup write warning:', backupErr.message);
       }

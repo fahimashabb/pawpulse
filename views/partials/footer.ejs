@@ -15,7 +15,7 @@
           <div class="flex items-center gap-3 text-xs text-stone-400 font-semibold pt-2">
             <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-stone-800 border border-stone-700 text-emerald-400">
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-              500+ Authoritative Guides Live
+              3,700+ Authoritative Guides Live
             </span>
             <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-stone-800 border border-stone-700 text-amber-400">
               <span>⚡</span> 200 Daily Auto-Researched Posts
@@ -107,7 +107,7 @@
       <span class="truncate text-[11px]">Compare Top 5 Pet Insurance Providers (90% Vet Reimbursement)</span>
     </div>
     <div class="flex items-center gap-2 shrink-0">
-      <a href="<%= baseUrl %>/about#affiliate" class="px-2.5 py-1 bg-emerald-500 hover:bg-emerald-400 text-stone-950 font-bold text-[10px] rounded transition shadow-xs">Check Rates</a>
+      <a href="https://www.lemonade.com/pet?utm_source=impact&utm_medium=affiliate&utm_campaign=<%= (config.monetization.affiliates && config.monetization.affiliates.lemonade && config.monetization.affiliates.lemonade.partnerId) || 'pawpulse_pet' %>" target="_blank" rel="sponsored nofollow noopener" class="px-2.5 py-1 bg-emerald-500 hover:bg-emerald-400 text-stone-950 font-bold text-[10px] rounded transition shadow-xs">Check Rates</a>
       <button onclick="document.getElementById('sticky-bottom-ad').style.display='none'" class="text-stone-400 hover:text-white text-xs px-1">✕</button>
     </div>
   </div>
@@ -122,7 +122,7 @@
         </p>
         <div class="flex items-center gap-2 mt-3">
           <button onclick="acceptCookies()" class="px-3 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-stone-950 font-bold rounded-lg transition">Accept All</button>
-          <a href="<%= baseUrl %>/about#affiliate" class="px-3 py-1.5 bg-stone-800 hover:bg-stone-700 text-stone-300 rounded-lg transition">Cookie Settings</a>
+          <a href="<%= baseUrl %>/privacy" class="px-3 py-1.5 bg-stone-800 hover:bg-stone-700 text-stone-300 rounded-lg transition">Privacy Policy</a>
         </div>
       </div>
     </div>

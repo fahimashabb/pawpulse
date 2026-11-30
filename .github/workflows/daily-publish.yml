@@ -67,7 +67,7 @@ jobs:
         run: |
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
-          git add database/pawpulse.db database/articles_backup.json
+          git add database/pawpulse.db database/articles_backup.json.gz services/photo-catalog.json || git add database/pawpulse.db database/articles_backup.json.gz
           if git diff --staged --quiet; then
             echo "No database changes to commit."
           else

@@ -9,7 +9,7 @@ const config = require('../config.json');
 const { insertArticle, getArticleBySlug, logPublishing, db } = require('../database/db');
 const { generateSlug, calculateReadingTime } = require('./seo-helper');
 const { resolveProductAffiliate } = require('./affiliate-helper');
-const { getUniquePhoto } = require('./photo-manager');
+const { getUniquePhoto, getUniquePhotoAsync } = require('./photo-manager');
 
 // Lazy-loaded Google Gen AI Client
 let aiClient = null;
@@ -485,14 +485,11 @@ const SPECIES_CATALOG = [
 // ============================================================================
 // 2. UNMATCHED PHOTO GENERATOR WITH DYNAMIC CROPPING & UNIQUE PROCESSING
 // ============================================================================
-function getUnmatchedPhoto(species, role = 'featured', slug = '') {
+async function getUnmatchedPhoto(species, role = 'featured', slug = '') {
   try {
-    return getUniquePhoto(db, species.category, slug, role);
+    return await getUniquePhotoAsync(db, species.category, slug, role);
   } catch (err) {
-    const photoList = species.photos && species.photos.length > 0 ? species.photos : ['photo-1548199973-03cce0bbc87b'];
-    const basePhotoId = photoList[Math.floor(Math.random() * photoList.length)];
-    const hash = Math.floor(Math.random() * 1000000).toString(36);
-    return `https://images.unsplash.com/${basePhotoId}?auto=format&fit=crop&w=1200&h=800&q=85&crop=faces,entropy&v=${hash}`;
+    return getUniquePhoto(db, species.category, slug, role);
   }
 }
 
@@ -952,8 +949,8 @@ async function generateAndPublishSingleArticle(customPrompt = null, options = {}
   }
 
   // 3. Select Unique Unmatched Photo
-  const featuredImage = getUnmatchedPhoto(species, 'featured', slug);
-  const secondaryImage = getUnmatchedPhoto(species, 'secondary', slug);
+  const featuredImage = await getUnmatchedPhoto(species, 'featured', slug);
+  const secondaryImage = await getUnmatchedPhoto(species, 'secondary', slug);
 
   const products = getTopicProducts(species, archetype, contentData);
   let resolvedTypeKey = 'action';
